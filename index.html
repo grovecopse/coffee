@@ -93,7 +93,6 @@ dialog{margin:auto;border-radius:22px}}
 <label for="say">Your words</label>
 <textarea id="say" placeholder="One line is plenty. None is fine too."></textarea>
 <label for="when">Date</label><input id="when" type="date">
-<label class="check"><input type="checkbox" id="before">Before I kept track</label>
 <label for="photo">Photo</label><input id="photo" type="file" accept="image/*">
 <label class="check" id="dropw" hidden><input type="checkbox" id="drop">Remove the current photo</label>
 <details><summary>What did the bag say?</summary><input id="bag" aria-label="Tasting notes on the bag" placeholder="White peach, jasmine"></details>
@@ -144,7 +143,7 @@ let pick = null, editing = null, chosen = '', rated = '', picking = false, savin
 const fresh = {};                              // photos just saved, shown before the site has rebuilt
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-') };
-const nice = s => { if (!s) return 'Before I kept track'; const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) };
+const nice = s => { if (!s) return ''; const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) };
 const newest = (a, b) => (b.date || '').localeCompare(a.date || '') || b.id.localeCompare(a.id);
 const cafeOf = id => data.cafes.find(c => c.id === id);
 document.title = TITLE; $('title').textContent = TITLE;
@@ -257,7 +256,8 @@ async function reveal(img) {
 function card(e, withCafe, more) {
   const c = cafeOf(e.cafe), a = el('article');
   if (withCafe) a.append(el('button', { className: 'where', textContent: c.name, onclick: () => go(c.id) }));
-  a.append(el('p', { className: 'dim', textContent: [nice(e.date), e.drink].filter(Boolean).join(' · ') }, rateOf(e) ? el('span', { className: 'rate ' + e.rating, textContent: rateOf(e) }) : null));
+  const meta = [nice(e.date), e.drink].filter(Boolean).join(' · ');
+  if (meta || rateOf(e)) a.append(el('p', { className: 'dim', textContent: meta }, rateOf(e) ? el('span', { className: 'rate ' + e.rating, textContent: rateOf(e) }) : null));
   if (e.text) a.append(el('p', { className: 'say', textContent: e.text }));
   if (e.photo) a.append(photoEl(e.photo, c.name));
   if (e.bag) a.append(el('p', { className: 'dim', textContent: 'The bag said: ' + e.bag }));
@@ -290,7 +290,7 @@ function draw() {
     if (token) p.append(el('button', { textContent: 'Add another visit', onclick: () => openForm(null, c) }));
     return;
   }
-  if (!data.entries.length) { p.append(el('h2', { textContent: 'No coffees yet' }), el('p', { className: 'dim', textContent: token ? 'Add the first one, or a café you remember from before.' : 'The first one is still brewing.' })); if (token && repo) p.append(privacy()); return }
+  if (!data.entries.length) { p.append(el('h2', { textContent: 'No coffees yet' }), el('p', { className: 'dim', textContent: token ? 'Add the first one.' : 'The first one is still brewing.' })); if (token && repo) p.append(privacy()); return }
   const had = [...new Set(data.entries.map(e => e.drink).filter(Boolean))], used = [...DRINKS.filter(d => had.includes(d)), ...had.filter(d => !DRINKS.includes(d))];
   const chip = (label, on, flip) => el('button', { textContent: label, on, ariaPressed: String(on()), onclick() { flip(); for (const b of chips.querySelectorAll('button')) b.ariaPressed = String(b.on()); list(); drawPins() } });
   const rates = Object.keys(RATINGS).filter(k => data.entries.some(e => e.rating === k));
@@ -313,7 +313,7 @@ function openForm(e, c) {
   $('fh').textContent = e ? 'Edit this coffee' : 'Add a coffee';
   setPick(e ? cafeOf(e.cafe) : c || null);
   $('say').value = e?.text || ''; $('bag').value = e?.bag || ''; $('bag').closest('details').open = !!e?.bag;
-  $('when').value = e ? e.date || '' : today(); $('before').checked = !!e && !e.date; $('when').disabled = $('before').checked;
+  $('when').value = e ? e.date || '' : today();
   $('dropw').hidden = !e?.photo; chosen = e?.drink || '';
   $('drinks').replaceChildren(...[...new Set([...DRINKS, chosen].filter(Boolean))].map(v => el('button', { type: 'button', textContent: v, ariaPressed: String(v === chosen), onclick() { chosen = chosen === v ? '' : v; for (const b of $('drinks').children) b.ariaPressed = String(b.textContent === chosen) } })));
   rated = Object.hasOwn(RATINGS, e?.rating || '') ? e.rating : '';
@@ -406,7 +406,6 @@ $('bymap').onclick = () => { $('mname').value = $('q').value; picking = true; $(
 $('hintx').onclick = stopPick;
 map.on('click', ev => { if (!picking) return; const p = ev.latlng.wrap(); manualPick(p.lat, p.lng); stopPick() });
 $('change').onclick = $('change2').onclick = () => { setPick(null); $('q').focus() };
-$('before').onchange = () => { $('when').disabled = $('before').checked; if (!$('before').checked && !$('when').value) $('when').value = today() };
 $('cancel').onclick = () => $('form').close();
 $('form').oncancel = ev => { if (saving) ev.preventDefault() };
 $('f').onsubmit = async ev => {
@@ -415,9 +414,9 @@ $('f').onsubmit = async ev => {
   if (!pick) { err.textContent = 'Pick a café first.'; return }
   const name = pick.manual ? $('mname').value.trim() : pick.name;
   if (!name) { err.textContent = 'Give the café a name.'; return }
-  if (!$('before').checked && !$('when').value) { err.textContent = 'Pick a date, or tick "Before I kept track".'; return }
+  if (!$('when').value && !(editing && !editing.date)) { err.textContent = 'Pick a date.'; return }     // older entries without a date may stay that way
   const cafe = { id: pick.id, name, address: pick.address || '', lat: pick.lat, lng: pick.lng }, old = editing;
-  const entry = { id: old?.id || uid(), cafe: cafe.id, date: $('before').checked ? null : $('when').value, drink: chosen, ...(rated ? { rating: rated } : {}), text: $('say').value.trim(), ...(old?.tags?.length ? { tags: old.tags } : {}), bag: $('bag').value.trim(), photo: $('drop').checked ? '' : old?.photo || '' };
+  const entry = { id: old?.id || uid(), cafe: cafe.id, date: $('when').value || null, drink: chosen, ...(rated ? { rating: rated } : {}), text: $('say').value.trim(), ...(old?.tags?.length ? { tags: old.tags } : {}), bag: $('bag').value.trim(), photo: $('drop').checked ? '' : old?.photo || '' };
   saving = true; $('save').disabled = $('cancel').disabled = true; $('save').textContent = 'Saving…';
   try {
     await readDiary(viaApi);                     // so a photo is never uploaded readable after a password was set elsewhere
