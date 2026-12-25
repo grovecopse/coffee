@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Coffee diary</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%236f4424'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#14202c);--ink:light-dark(#172535,#f3ebe2);--soft:light-dark(#f1e9df,#233241);--dim:light-dark(#655f5a,#b8aea4);--line:light-dark(#e3dacf,#34424f);--blue:#2d5175;--brown:#6f4424;--link:light-dark(#7a4a25,#e2b98f);--head:"Roboto Condensed",system-ui,sans-serif;--body:"Roboto Condensed",system-ui,sans-serif;--say:"Roboto Condensed",system-ui,sans-serif;--hw:700;--hs:1.1;--says:1.05}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.45 var(--body);display:grid;grid-template-rows:auto 44dvh minmax(0,1fr)}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border:0;border-radius:22px;padding:0 18px;background:var(--soft)}
+button.main{background:var(--brown);color:#fff;font-weight:500}
+button.plain{background:none;color:var(--link);padding:0 8px}
+button:disabled{opacity:.55}
+:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+a{color:var(--link)}
+header{display:flex;align-items:center;gap:8px;padding:8px 16px;background:var(--blue);color:#fff}
+header h1{font:var(--hw) calc(25px*var(--hs))/1.1 var(--head);margin:0;flex:1}
+header button{background:#fff;color:#1f3d5c;font-weight:500}
+header button.plain{background:none;color:#fff}
+#map{z-index:0;background:var(--soft)}
+.leaflet-container{font:inherit}
+.leaflet-control-attribution{font-size:11px}
+.pin{display:grid;place-items:center;border-radius:50%;background:var(--brown);color:#fff;border:3px solid #fff;box-shadow:0 2px 5px #17253566;font-weight:700;font-size:14px}
+.pin.nope{background:#fff;border-color:#8a8580;color:#5d5a57;font-size:13px}
+.pin.on{background:#172535;border-color:#fff;color:#fff}
+.pin.mixed::after,.pin.has-star::after{position:absolute;display:grid;place-items:center}
+.pin.mixed::after{content:'✕';right:-7px;bottom:-7px;width:17px;height:17px;border-radius:50%;background:#fff;border:1px solid #8a8580;color:#5d5a57;font-size:10px}
+.pin.has-star::after{content:'✨';right:-9px;top:-11px;font-size:15px}
+#hint{position:fixed;z-index:5;left:16px;right:16px;top:72px;margin:auto;max-width:420px;background:#172535;color:#fff;border-radius:14px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:8px}
+#hint span{flex:1}#hint button{background:#fff;color:#172535}
+main{overflow-y:auto;padding:14px 16px 40px}
+main h2{font:var(--hw) calc(27px*var(--hs))/1.1 var(--head);margin:4px 0}
+.dim{color:var(--dim);font-size:15px;margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{font-size:15px;padding:0 14px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#find{width:100%;margin-bottom:10px}
+article{border-top:1px solid var(--line);padding:16px 0}
+article:first-child{border:0}
+article .where{display:block;min-height:0;border-radius:0;padding:0;background:none;font:var(--hw) calc(19px*var(--hs))/1.25 var(--head);text-align:left}
+article .say{font:400 calc(20px*var(--says))/1.35 var(--say);margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.rate{display:inline-block;margin-left:8px;padding:1px 10px;border-radius:12px;font-weight:500;white-space:nowrap;border:1px solid transparent;background:var(--soft);color:var(--ink)}.rate.nope{background:none;border-color:var(--line);color:var(--dim)}.rate.great{background:none;border-color:var(--link);color:var(--link)}.rate.beautiful{background:var(--brown);color:#fff}
+article img[data-p]:not([src]){min-height:180px;background:var(--soft)}
+main label{display:block;font-weight:500;margin:16px 0 6px}#pw{max-width:360px}
+article img{display:block;width:100%;max-height:420px;object-fit:cover;border-radius:12px;margin:10px 0}
+input:not([type=checkbox]):not([type=file]),textarea{width:100%;font-size:17px;min-height:46px;padding:10px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg)}
+textarea{min-height:88px;resize:vertical}
+dialog{width:min(520px,100vw);max-width:none;max-height:92dvh;margin:auto auto 0;border:0;border-radius:22px 22px 0 0;padding:20px 18px 28px;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#17253599}
+dialog h2{margin:0 0 12px;font:var(--hw) calc(24px*var(--hs))/1.15 var(--head)}
+dialog label{display:block;font-weight:500;margin:16px 0 6px}
+dialog label.check{display:flex;align-items:center;gap:10px;font-weight:400;min-height:44px;margin:4px 0}
+.check input{width:22px;height:22px;accent-color:var(--brown)}
+.row{display:flex;gap:8px;margin-top:20px;flex-wrap:wrap}.row .main{flex:1}
+#hits button{display:block;width:100%;text-align:left;border-radius:0;background:none;border-bottom:1px solid var(--line);padding:9px 4px}
+#hits b{display:block;font-weight:500}
+#where{display:flex;align-items:center;gap:8px}#where p{flex:1}
+#picked{display:flex;align-items:center;gap:8px;background:var(--soft);border-radius:12px;padding:8px 8px 8px 14px}#picked div{flex:1}
+.err{color:var(--link);font-weight:500;margin:12px 0 0}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--link)}
+@media(min-width:800px){
+body{grid-template:auto minmax(0,1fr)/420px minmax(0,1fr)}header{grid-column:1/-1}main{grid-area:2/1;padding:20px 24px 40px}#map{grid-area:2/2}
+dialog{margin:auto;border-radius:22px}}
+</style>
+</head>
+<body>
+<header><h1 id="title">Coffee diary</h1><button id="add" hidden>Add coffee</button><button id="owner" class="plain">Sign in</button></header>
+<div id="map" aria-label="Map of cafés"></div>
+<main id="panel" tabindex="-1"><p class="dim">Loading the diary…</p></main>
+<div id="hint" hidden><span>Tap the café's spot on the map</span><button id="hintx">Cancel</button></div>
+
+<dialog id="form"><form id="f" novalidate>
+<h2 id="fh">Add a coffee</h2>
+<div id="search"><label for="q">Which café?</label>
+<input id="q" type="search" autocomplete="off" placeholder="Café name, plus city if it's elsewhere">
+<div id="hits" aria-live="polite"></div>
+<p class="dim">Not listed? Paste its Google Maps link or plus code here, or search for its street address.</p>
+<button type="button" class="plain" id="bymap">Or place it on the map</button></div>
+<div id="manual" hidden><label for="mname">Name of the café</label><input id="mname" autocomplete="off">
+<div id="where"><p class="dim" id="maddr"></p><button type="button" class="plain" id="change2">Change</button></div></div>
+<div id="picked" hidden><div><b id="pname"></b><p class="dim" id="paddr"></p></div><button type="button" class="plain" id="change">Change</button></div>
+<label id="dl">What did you have?</label><div class="chips" id="drinks" role="group" aria-labelledby="dl"></div>
+<label id="rl">Rating (optional)</label><div class="chips" id="rates" role="group" aria-labelledby="rl"></div>
+<label for="say">Your words</label>
+<textarea id="say" placeholder="One line is plenty. None is fine too."></textarea>
+<label for="when">Date</label><input id="when" type="date">
+<label class="check"><input type="checkbox" id="before">Before I kept track</label>
+<label for="photo">Photo</label><input id="photo" type="file" accept="image/*">
+<label class="check" id="dropw" hidden><input type="checkbox" id="drop">Remove the current photo</label>
+<details><summary>What did the bag say?</summary><input id="bag" aria-label="Tasting notes on the bag" placeholder="White peach, jasmine"></details>
+<p class="err" id="ferr" role="alert"></p>
+<div class="row"><button class="main" id="save">Save</button><button type="button" id="cancel">Cancel</button></div>
+</form></dialog>
+
+<dialog id="login"><form id="lf">
+<h2>Sign in to write</h2>
+<p class="dim">Only the diary's owner needs this. Everyone else can just read.</p>
+<label for="token">GitHub access token</label>
+<input id="token" type="password" autocomplete="off" spellcheck="false">
+<details><summary>How do I get one?</summary><p>On GitHub, open Settings, Developer settings, Personal access tokens, Fine-grained tokens. Generate one with access to <b>only this diary's repository</b> and the permission <b>Contents: Read and write</b>. It is kept in this browser only. When it expires, make a new one and sign in again.</p></details>
+<p class="err" id="lerr" role="alert"></p>
+<div class="row"><button class="main" id="lgo">Sign in</button><button type="button" id="lx">Cancel</button></div>
+</form></dialog>
+<dialog id="guard"><form id="gf" novalidate>
+<h2 id="gtitle">Set a password</h2>
+<p class="dim">Everyone you share the diary with uses this one password. Make it long: three or four random words work well.</p>
+<label for="np">New password</label><input id="np" type="password" autocomplete="new-password">
+<label for="np2">Repeat it</label><input id="np2" type="password" autocomplete="new-password">
+<label class="check"><input type="checkbox" id="kept">I've saved it somewhere safe. If it's lost, the diary can't be recovered.</label>
+<p class="err" id="gerr" role="alert"></p><p class="dim" id="gprog" aria-live="polite"></p>
+<div class="row"><button class="main" id="ggo">Protect the diary</button><button type="button" id="gx">Cancel</button></div>
+</form></dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+// ---- Change these to taste ----
+const TITLE = 'Coffee diary';
+const DRINKS = ['Espresso','Espresso macchiato','Cortado','Piccolo','Flat white','Cappuccino','Latte','Americano','Batch brew','Pour-over','Cold brew','Iced latte','Espresso tonic'];
+const TIDY = true;                            // true: the list shows each café once, with a link to its other coffees
+const RATINGS = { nope: 'Nope.', solid: 'Solid 🧊', great: 'Great 👍', beautiful: '✨Beautiful✨' };   // optional; a coffee without one is simply neutral
+const START = [48.137, 11.575, 12];            // Munich: lat, lng, zoom
+// Worked out from the address (name.github.io/repo). Fill in only for a custom domain: 'name/repo'
+const REPO = '';
+// -------------------------------
+
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null)); return e; };
+const parts = location.hostname.split('.'), seg = location.pathname.split('/').filter(s => s && !s.includes('.'));
+const repo = REPO || (location.hostname.endsWith('.github.io') ? parts[0] + '/' + (seg[0] || location.hostname) : '');
+const KEY = 'coffee-token:' + repo;
+const store = { get(){ try { return localStorage.getItem(KEY) || '' } catch { return '' } }, set(v){ try { v ? localStorage.setItem(KEY, v) : localStorage.removeItem(KEY) } catch {} } };
+let token = store.get(), data = { cafes: [], entries: [] }, vault = null, key = null, lockNote = '', guarding = false, openCafe = null, only = null, rate = null, text = '', tidy = TIDY;
+let pick = null, editing = null, chosen = '', rated = '', picking = false, saving = false;
+const fresh = {};                              // photos just saved, shown before the site has rebuilt
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-') };
+const nice = s => { if (!s) return 'Before I kept track'; const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) };
+const newest = (a, b) => (b.date || '').localeCompare(a.date || '') || b.id.localeCompare(a.id);
+const cafeOf = id => data.cafes.find(c => c.id === id);
+document.title = TITLE; $('title').textContent = TITLE;
+
+// ---- Storage: the diary is one file in your GitHub repository ----
+const b64 = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768)); return btoa(s) };
+const bytesOf = s => Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0));
+const utf8 = bytes => new TextDecoder().decode(bytes), bytes8 = text => new TextEncoder().encode(text);
+async function gh(path, opt = {}) {
+  const r = await fetch(`https://api.github.com/repos/${repo}${path}`, { cache: 'no-store', ...opt, headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + token } });
+  if (r.ok) return r.json();
+  const e = new Error({ 401: 'GitHub no longer accepts this token. Sign out and sign in with a new one.', 403: 'This token may not write here. It needs "Contents: Read and write" for this repository.' }[r.status] || `GitHub answered with error ${r.status}. Nothing was lost, try again.`);
+  e.status = r.status; throw e;
+}
+const check = d => { if (!Array.isArray(d?.cafes) || !Array.isArray(d?.entries)) throw new Error('The diary file is damaged. Restore an earlier version from its history on GitHub.'); return d };
+const put = (path, bytes, sha, message = 'Update diary') => gh('/contents/' + path, { method: 'PUT', body: JSON.stringify({ message, sha, content: b64(bytes) }) });
+const viaApi = async path => {                  // the owner reads straight from GitHub, so changes show at once
+  try { const f = await gh('/contents/' + path); return { sha: f.sha, bytes: bytesOf(f.content || (await gh('/git/blobs/' + f.sha)).content) } }
+  catch (e) { if (e.status === 404) return null; throw e }
+};
+const viaSite = async path => { const r = await fetch(path + '?' + Date.now()); if (r.status === 404) return null; if (!r.ok) throw new Error('The diary didn\'t load.'); return { bytes: new Uint8Array(await r.arrayBuffer()) } };
+
+// With a password set, entries and photos are stored scrambled: AES-GCM, with a key made from the password by PBKDF2.
+// vault.json then replaces entries.json. The browser keeps the key, never the password.
+const LOCKED = new Error('This diary now has a password. Reload the page and enter it.'), KEEP = 'coffee-key:' + repo;
+const keyStore = { get() { try { return localStorage.getItem(KEEP) } catch { return null } }, set(v) { try { v ? localStorage.setItem(KEEP, v) : localStorage.removeItem(KEEP) } catch {} } };
+async function deriveKey(password, salt, iter) {
+  const base = await crypto.subtle.importKey('raw', bytes8(password.trim().normalize('NFKC')), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: bytesOf(salt), iterations: iter }, base, { name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+}
+async function seal(k, bytes) { const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, bytes)), out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return out }
+async function unseal(k, bytes) { return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(0, 12) }, k, bytes.subarray(12))) }
+const sealedDiary = async (d, v, k) => bytes8(JSON.stringify({ v: 1, salt: v.salt, iter: v.iter, data: b64(await seal(k, bytes8(JSON.stringify(d)))) }));
+async function readDiary(get) {                 // → { sha, d }; throws LOCKED when the password is needed
+  const f = await get('vault.json');
+  if (!f) { vault = null; const p = await get('entries.json'); return p ? { sha: p.sha, d: check(JSON.parse(utf8(p.bytes))) } : { d: { cafes: [], entries: [] } } }
+  const v = JSON.parse(utf8(f.bytes)); vault = { salt: v.salt, iter: v.iter };
+  let kept = false;
+  if (!key) try { const k = keyStore.get(); if (k) { key = await crypto.subtle.importKey('raw', bytesOf(k), 'AES-GCM', true, ['encrypt', 'decrypt']); kept = true } } catch {}
+  if (!key) throw LOCKED;
+  let plain; try { plain = await unseal(key, bytesOf(v.data)) } catch { key = null; if (kept) { keyStore.set(''); lockNote = 'The password has changed. Ask for the new one.' } throw LOCKED }
+  if (!kept) keyStore.set(b64(new Uint8Array(await crypto.subtle.exportKey('raw', key))));
+  return { sha: f.sha, d: check(JSON.parse(utf8(plain))) };
+}
+async function commit(change) {                 // re-reads first, so two devices never overwrite each other
+  for (let i = 0; ; i++) {
+    const { sha, d } = await readDiary(viaApi);
+    change(d);
+    d.cafes = d.cafes.filter(c => d.entries.some(e => e.cafe === c.id));
+    try { await (vault ? put('vault.json', await sealedDiary(d, vault, key), sha) : put('entries.json', bytes8(JSON.stringify(d, null, 1)), sha)); data = d; return }
+    catch (e) { if (i > 2 || (e.status !== 409 && e.status !== 422)) throw e }
+  }
+}
+async function shrink(file) {                   // also strips the photo's hidden GPS data
+  const url = URL.createObjectURL(file), im = new Image(); im.src = url;
+  try { await im.decode() } catch { throw new Error('This photo format can\'t be read here. Try a JPEG or a screenshot of it.') }
+  const k = Math.min(1, 1400 / Math.max(im.naturalWidth, im.naturalHeight)), c = el('canvas', { width: Math.round(im.naturalWidth * k), height: Math.round(im.naturalHeight * k) });
+  c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+  return new Promise(r => c.toBlob(r, 'image/jpeg', .82));
+}
+async function dropPhoto(path) { try { const f = await gh('/contents/' + path); await gh('/contents/' + path, { method: 'DELETE', body: JSON.stringify({ message: 'Remove photo', sha: f.sha }) }) } catch {} }
+
+// ---- Map ----
+const map = L.map('map', { worldCopyJump: true }).setView([START[0], START[1]], START[2]);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, referrerPolicy: 'strict-origin-when-cross-origin', attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
+const pins = L.layerGroup().addTo(map);
+const rateOf = e => Object.hasOwn(RATINGS, e.rating || '') ? RATINGS[e.rating] : '';
+const shown = () => data.entries.filter(e => { const c = cafeOf(e.cafe); return c && (!only || e.drink === only) && (!rate || e.rating === rate) && (!text || [c.name, c.address, e.text, e.bag, e.drink, rateOf(e)].join(' ').toLowerCase().includes(text.toLowerCase())) }).sort(newest);
+function drawPins() {                           // cafés closer than 44px at this zoom share one numbered pin
+  pins.clearLayers();
+  const seen = shown(), live = new Set(seen.map(e => e.cafe)), z = map.getZoom(), groups = [], mark = {};
+  if (openCafe) live.add(openCafe);
+  for (const e of openCafe ? [...seen, ...data.entries.filter(e => e.cafe === openCafe)] : seen) if (e.rating === 'beautiful' || e.rating === 'nope') (mark[e.cafe] ||= {})[e.rating] = true;
+  for (const c of data.cafes) if (live.has(c.id)) {
+    const on = c.id === openCafe, p = map.project([c.lat, c.lng], z), g = on ? null : groups.find(g => !g.on && g.p.distanceTo(p) < 44);
+    g ? g.cafes.push(c) : groups.push({ p, on, cafes: [c] });
+  }
+  for (const g of groups) {
+    const n = g.cafes.length, c = g.cafes[0], star = g.cafes.some(c => mark[c.id]?.beautiful), nope = g.cafes.some(c => mark[c.id]?.nope);   // ✨ and ✕ flag cafés with a Beautiful or Nope coffee
+    const s = n > 1 ? 36 : g.on ? 34 : star || nope ? 30 : 24, name = n > 1 ? n + ' cafés' + (star ? ', with a ' + RATINGS.beautiful : '') : [c.name, star && RATINGS.beautiful, nope && RATINGS.nope].filter(Boolean).join(', ');
+    const cls = (g.on ? ' on' : '') + (n > 1 ? (star ? ' has-star' : '') : star ? (nope ? ' mixed' : '') : nope ? ' nope' : '');
+    const at = [g.cafes.reduce((t, c) => t + c.lat, 0) / n, g.cafes.reduce((t, c) => t + c.lng, 0) / n];
+    L.marker(at, { title: name, alt: name, zIndexOffset: g.on ? 1000 : 0, icon: L.divIcon({ className: 'pin' + cls, iconSize: [s, s], html: n > 1 ? String(n) : star ? '✨' : nope ? '✕' : '' }) })
+      .on('click', () => { if (picking) return; n > 1 ? map.fitBounds(g.cafes.map(c => [c.lat, c.lng]), { padding: [60, 60] }) : go(c.id) }).addTo(pins);
+  }
+}
+map.on('zoomend', drawPins);
+function go(id) { if (id) { if (location.hash === '#cafe-' + id) route(); else location.hash = 'cafe-' + id } else { history.replaceState(null, '', location.pathname + location.search); route() } }
+function route() {
+  const id = location.hash.replace('#cafe-', ''), c = cafeOf(id);
+  if (only && !data.entries.some(e => e.drink === only)) only = null;
+  if (rate && !data.entries.some(e => e.rating === rate)) rate = null;
+  openCafe = c ? id : null; drawPins(); draw(); $('panel').scrollTop = 0;
+  if (c) map.setView([c.lat, c.lng], Math.max(map.getZoom(), 15));
+}
+function fit() { if (data.cafes.length && !openCafe) map.fitBounds(data.cafes.map(c => [c.lat, c.lng]), { padding: [40, 40], maxZoom: 14 }) }
+
+// ---- Reading ----
+const pics = new Map(), io = new IntersectionObserver(es => { for (const x of es) if (x.isIntersecting) { io.unobserve(x.target); reveal(x.target) } }, { rootMargin: '400px' });
+function photoEl(path, name) {                  // scrambled photos are fetched and unscrambled as they scroll into view
+  const img = el('img', { alt: 'Photo from ' + name, onerror() { this.replaceWith(el('p', { className: 'dim', textContent: 'The photo appears in a minute or two.' })) } });
+  if (fresh[path] || !path.endsWith('.enc')) { img.loading = 'lazy'; img.src = fresh[path] || path } else { img.dataset.p = path; io.observe(img) }
+  return img;
+}
+async function reveal(img) {
+  const p = img.dataset.p;
+  if (!pics.has(p)) pics.set(p, fetch(p).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => unseal(key, new Uint8Array(b))).then(b => URL.createObjectURL(new Blob([b], { type: 'image/jpeg' }))));
+  try { img.src = await pics.get(p) } catch { pics.delete(p); img.onerror() }
+}
+function card(e, withCafe, more) {
+  const c = cafeOf(e.cafe), a = el('article');
+  if (withCafe) a.append(el('button', { className: 'where', textContent: c.name, onclick: () => go(c.id) }));
+  a.append(el('p', { className: 'dim', textContent: [nice(e.date), e.drink].filter(Boolean).join(' · ') }, rateOf(e) ? el('span', { className: 'rate ' + e.rating, textContent: rateOf(e) }) : null));
+  if (e.text) a.append(el('p', { className: 'say', textContent: e.text }));
+  if (e.photo) a.append(photoEl(e.photo, c.name));
+  if (e.bag) a.append(el('p', { className: 'dim', textContent: 'The bag said: ' + e.bag }));
+  if (more) a.append(el('button', { className: 'plain', textContent: more + (more === 1 ? ' more coffee here' : ' more coffees here'), onclick: () => go(c.id) }));
+  if (token) {
+    const del = el('button', { className: 'plain', textContent: 'Delete' });
+    del.onclick = async () => {
+      if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = 'Really delete?'; setTimeout(() => { delete del.dataset.sure; del.textContent = 'Delete' }, 4000); return }
+      del.disabled = true; del.textContent = 'Deleting…';
+      try { await commit(d => { d.entries = d.entries.filter(x => x.id !== e.id) }); if (e.photo) dropPhoto(e.photo); route() }
+      catch (err) { del.replaceWith(el('p', { className: 'err', textContent: err.message })) }
+    };
+    a.append(el('div', {}, el('button', { className: 'plain', textContent: 'Edit', onclick: () => openForm(e) }), del));
+  }
+  return a;
+}
+function list() {
+  const s = shown(), box = $('list'); if (!box) return;
+  const by = new Map(); for (const e of s) by.set(e.cafe, [...(by.get(e.cafe) || []), e]);
+  const cards = tidy ? [...by.values()].map(es => card(es[0], true, es.length - 1)) : s.map(e => card(e, true));
+  box.replaceChildren(...(cards.length ? cards : [el('p', { className: 'dim', textContent: 'Nothing matches that yet.' })]));
+}
+function draw() {
+  if (vault && !key) return lockScreen();
+  const p = $('panel'); p.replaceChildren();
+  if (openCafe) {
+    const c = cafeOf(openCafe), es = data.entries.filter(e => e.cafe === c.id).sort(newest);
+    p.append(el('button', { className: 'plain', textContent: 'All coffees', onclick: () => go() }), el('h2', { textContent: c.name }), el('p', { className: 'dim', textContent: [c.address, es.length > 1 ? es.length + ' coffees' : ''].filter(Boolean).join(' · ') }),
+      el('p', {}, el('a', { href: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(c.address ? c.name + ', ' + c.address : c.lat + ',' + c.lng), target: '_blank', rel: 'noopener', textContent: 'Open in Google Maps' })), ...es.map(e => card(e)));
+    if (token) p.append(el('button', { textContent: 'Add another visit', onclick: () => openForm(null, c) }));
+    return;
+  }
+  if (!data.entries.length) { p.append(el('h2', { textContent: 'No coffees yet' }), el('p', { className: 'dim', textContent: token ? 'Add the first one, or a café you remember from before.' : 'The first one is still brewing.' })); if (token && repo) p.append(privacy()); return }
+  const had = [...new Set(data.entries.map(e => e.drink).filter(Boolean))], used = [...DRINKS.filter(d => had.includes(d)), ...had.filter(d => !DRINKS.includes(d))];
+  const chip = (label, on, flip) => el('button', { textContent: label, on, ariaPressed: String(on()), onclick() { flip(); for (const b of chips.querySelectorAll('button')) b.ariaPressed = String(b.on()); list(); drawPins() } });
+  const rates = Object.keys(RATINGS).filter(k => data.entries.some(e => e.rating === k));
+  const chips = el('div', {},
+    rates.length ? el('div', { className: 'chips', style: 'margin-bottom:6px' }, ...rates.map(k => chip(RATINGS[k], () => rate === k, () => { rate = rate === k ? null : k }))) : null,
+    el('div', { className: 'chips' }, ...used.map(v => chip(v, () => only === v, () => { only = only === v ? null : v }))));
+  p.append(el('input', { id: 'find', type: 'search', placeholder: 'Search cafés, cities, words', ariaLabel: 'Search the diary', value: text, oninput() { text = this.value.trim(); list(); drawPins() } }), chips, ...(data.entries.length > data.cafes.length ? [el('button', { className: 'plain', textContent: tidy ? 'Show every coffee' : 'Show one per café', onclick() { tidy = !tidy; draw() } })] : []), el('div', { id: 'list' }));
+  list();
+  if (token && repo) p.append(privacy());
+}
+
+// ---- Writing ----
+function setPick(c) {
+  pick = c; $('search').hidden = !!c; $('picked').hidden = !c || !!c.manual; $('manual').hidden = !c?.manual;
+  if (c && !c.manual) { $('pname').textContent = c.name; $('paddr').textContent = c.address || '' }
+  if (c?.manual) $('maddr').textContent = c.address || c.note || 'Placed on the map';
+}
+function openForm(e, c) {
+  editing = e; $('f').reset(); $('hits').replaceChildren(); $('ferr').textContent = '';
+  $('fh').textContent = e ? 'Edit this coffee' : 'Add a coffee';
+  setPick(e ? cafeOf(e.cafe) : c || null);
+  $('say').value = e?.text || ''; $('bag').value = e?.bag || ''; $('bag').closest('details').open = !!e?.bag;
+  $('when').value = e ? e.date || '' : today(); $('before').checked = !!e && !e.date; $('when').disabled = $('before').checked;
+  $('dropw').hidden = !e?.photo; chosen = e?.drink || '';
+  $('drinks').replaceChildren(...[...new Set([...DRINKS, chosen].filter(Boolean))].map(v => el('button', { type: 'button', textContent: v, ariaPressed: String(v === chosen), onclick() { chosen = chosen === v ? '' : v; for (const b of $('drinks').children) b.ariaPressed = String(b.textContent === chosen) } })));
+  rated = Object.hasOwn(RATINGS, e?.rating || '') ? e.rating : '';
+  $('rates').replaceChildren(...Object.keys(RATINGS).map(k => el('button', { type: 'button', textContent: RATINGS[k], k, ariaPressed: String(k === rated), onclick() { rated = rated === k ? '' : k; for (const b of $('rates').children) b.ariaPressed = String(b.k === rated) } })));
+  $('form').showModal();
+}
+let timer, asked = 0;
+const PHOTON = 'https://photon.komoot.io';
+const photon = async (path, params) => { if (!PHOTON) throw 0; const r = await fetch(PHOTON + path + '?' + new URLSearchParams(params)); if (!r.ok) throw 0; return (await r.json()).features || [] };
+$('q').oninput = () => {
+  clearTimeout(timer); const q = $('q').value.trim(), g = q.length > 5 && pasted(q);
+  if (g) { asked++; usePasted(g); return }
+  if (q.length < 3) { asked++; $('hits').replaceChildren(); return }
+  timer = setTimeout(() => look(q), 450);
+};
+// ---- A location copied out of Google Maps: a full link, a plus code, or coordinates ----
+const OLC = '23456789CFGHJMPQRVWX';
+function olcDecode(code) {                        // centre of a full plus code such as 8FWH4HJ9+R2
+  const d = code.toUpperCase().replace('+', ''); let lat = -90, lng = -180, rl = 400, rg = 400;
+  for (let i = 0; i < Math.min(d.length, 10); i += 2) { rl /= 20; rg /= 20; lat += OLC.indexOf(d[i]) * rl; lng += OLC.indexOf(d[i + 1]) * rg }
+  for (let i = 10; i < d.length; i++) { rl /= 5; rg /= 4; const v = OLC.indexOf(d[i]); lat += Math.floor(v / 4) * rl; lng += v % 4 * rg }
+  return [lat + rl / 2, lng + rg / 2];
+}
+function olcNear(short, lat, lng) {               // a local code such as 4HJ9+R2, completed from a point in the same area
+  const miss = 8 - short.indexOf('+'), res = 20 ** (2 - miss / 2);
+  let a = Math.floor((Math.min(Math.max(lat, -90), 89.99999) + 90) * 8000), o = Math.floor(((lng + 180) % 360 + 360) % 360 * 8000), head = '';
+  for (let p = 160000; head.length < miss; p /= 20) head += OLC[Math.floor(a / p) % 20] + OLC[Math.floor(o / p) % 20];
+  const [y, x] = olcDecode(head + short);
+  const w = x + (lng - x > res / 2 ? res : x - lng > res / 2 ? -res : 0);
+  return [y + (lat - y > res / 2 ? res : y - lat > res / 2 ? -res : 0), ((w + 180) % 360 + 360) % 360 - 180];
+}
+function pasted(q) {                              // → { lat, lng, name, note } | { short, near } | { error } | null when it is an ordinary search
+  if (/maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/kgs/i.test(q)) return { error: 'Short Google Maps links can\'t be read here. In Google Maps, copy the café\'s plus code instead (it looks like 4HJ9+R2 Munich) and paste that.' };
+  if (/google\.[a-z.]+\/maps|maps\.google\./i.test(q)) {
+    const at = [...q.matchAll(/!3d(-?\d+\.?\d*)!4d(-?\d+\.?\d*)/g)].pop() || q.match(/[?&](?:q|query|ll|destination)=(-?\d+\.\d+)(?:,|%2C)(-?\d+\.\d+)/i) || q.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+    if (!at) return { error: 'This link doesn\'t contain a location. Open the café in Google Maps and copy the link again, or paste its plus code.' };
+    let name = (q.match(/\/maps\/place\/([^/@?]+)/) || [])[1] || ''; try { name = decodeURIComponent(name.replace(/\+/g, ' ')).trim() } catch { name = '' }
+    return { lat: +at[1], lng: +at[2], name: /^[-\d.,\s°'"NSEW]+$/.test(name) ? '' : name.slice(0, 80), note: 'From your Google Maps link' };
+  }
+  const c = q.match(/^\(?\s*(-?\d{1,2}\.\d+)\s*[,;]\s*(-?\d{1,3}\.\d+)\s*\)?$/);
+  if (c && Math.abs(c[1]) <= 90 && Math.abs(c[2]) <= 180) return { lat: +c[1], lng: +c[2], name: '', note: 'From coordinates' };
+  const p = q.match(/(?:^|\s)([2-9CFGHJMPQRVWX]{4}(?:[2-9CFGHJMPQRVWX]{2}){0,2})\+([2-9CFGHJMPQRVWX]{2,5})(?:$|[\s,]+(.*)$)/i);
+  if (!p) return null;
+  const code = (p[1] + '+' + p[2]).toUpperCase();
+  if (p[1].length < 8) return { short: code, near: (p[3] || '').trim() };
+  const [lat, lng] = olcDecode(code); return { lat, lng, name: '', note: 'From plus code ' + code };
+}
+async function usePasted(g) {
+  const me = asked;
+  if (g.error) return showHits([], g.error);
+  if (g.short) {                                  // a local plus code needs a point nearby: its town, or else wherever the map is
+    let at = map.getCenter(); at = [at.lat, at.lng];
+    if (g.near) try { const f = (await photon('/api/', { q: g.near, limit: 1 }))[0]; if (f) at = [f.geometry.coordinates[1], f.geometry.coordinates[0]] } catch {}
+    if (me !== asked) return;
+    [g.lat, g.lng] = olcNear(g.short, at[0], at[1]); g.name = ''; g.note = 'From plus code ' + g.short + (g.near ? ' ' + g.near : '');
+  }
+  manualPick(g.lat, g.lng, g.note, g.name);
+}
+function manualPick(lat, lng, note, name) {       // a spot without a search result: you name the café yourself
+  const c = { manual: true, id: 'own' + uid(), lat: +lat.toFixed(6), lng: +lng.toFixed(6), note };
+  setPick(c); if (name != null) { $('mname').value = name; $('mname').focus() }
+  photon('/reverse', { lat: c.lat, lon: c.lng }).then(f => {          // nearest street and town, so friends can find it by city
+    const a = f[0]?.properties; if (!a || pick !== c) return;
+    c.address = [a.street || (a.osm_key === 'highway' ? a.name : ''), a.city || a.town || a.village || a.county, a.country].filter(Boolean).join(', ');
+    if (c.address) $('maddr').textContent = 'Near ' + c.address + (note ? '. ' + note + '.' : '');
+  }).catch(() => {});
+}
+function showHits(hits, none) {                  // a hit without a name is an address: you name the café yourself
+  $('hits').replaceChildren(...(hits.length ? hits.map(c => el('button', { type: 'button', onclick() { if (c.name) return setPick(c); setPick({ manual: true, id: 'own' + uid(), lat: c.lat, lng: c.lng, address: c.address }); $('mname').value = ''; $('mname').focus() } },
+    el('b', { textContent: c.name || c.address }), el('span', { className: 'dim', textContent: c.name ? c.address : 'Address. You name the café next.' }))) : [el('p', { className: 'dim', textContent: none })]));
+}
+async function look(q) {
+  const me = ++asked, m = map.getCenter();
+  try {
+    const fs = await photon('/api/', { q, limit: 15, lat: m.lat.toFixed(3), lon: m.lng.toFixed(3) }); if (me !== asked) return;
+    const seen = new Set(), hits = [];
+    for (const f of fs) {
+      const p = f.properties, [lng, lat] = f.geometry.coordinates, road = [p.street, p.housenumber].filter(Boolean).join(' ');
+      const place = !!p.name && !['highway', 'place', 'boundary'].includes(p.osm_key), street = p.osm_key === 'highway' && p.name;
+      if (!place && !street && !(p.street && p.housenumber)) continue;          // whole towns and regions are too vague for a pin
+      const address = [place ? road : road || p.name, p.city || p.town || p.village || p.county, p.country].filter(Boolean).join(', ');
+      const key = (place ? p.name : '') + '|' + address; if (seen.has(key)) continue; seen.add(key);
+      hits.push({ id: 'osm' + (p.osm_type || '') + p.osm_id, name: place ? p.name : '', address, lat, lng, rank: !place ? 2 : /^(cafe|coffee|coffee_shop|coffee_roaster|bakery|restaurant|bar|roaster|roastery)$/.test(p.osm_value) ? 0 : 1 });
+    }
+    showHits(hits.sort((a, b) => a.rank - b.rank).slice(0, 7), 'No match. Add the city, try the street address, or place it on the map.');
+  } catch { if (me === asked) showHits([], 'Search isn\'t answering. You can still place it on the map.') }
+}
+const stopPick = () => { picking = false; $('hint').hidden = true; $('form').showModal() };
+$('bymap').onclick = () => { $('mname').value = $('q').value; picking = true; $('hint').hidden = false; $('form').close() };
+$('hintx').onclick = stopPick;
+map.on('click', ev => { if (!picking) return; const p = ev.latlng.wrap(); manualPick(p.lat, p.lng); stopPick() });
+$('change').onclick = $('change2').onclick = () => { setPick(null); $('q').focus() };
+$('before').onchange = () => { $('when').disabled = $('before').checked; if (!$('before').checked && !$('when').value) $('when').value = today() };
+$('cancel').onclick = () => $('form').close();
+$('form').oncancel = ev => { if (saving) ev.preventDefault() };
+$('f').onsubmit = async ev => {
+  ev.preventDefault(); if (saving) return;
+  const err = $('ferr'); err.textContent = '';
+  if (!pick) { err.textContent = 'Pick a café first.'; return }
+  const name = pick.manual ? $('mname').value.trim() : pick.name;
+  if (!name) { err.textContent = 'Give the café a name.'; return }
+  if (!$('before').checked && !$('when').value) { err.textContent = 'Pick a date, or tick "Before I kept track".'; return }
+  const cafe = { id: pick.id, name, address: pick.address || '', lat: pick.lat, lng: pick.lng }, old = editing;
+  const entry = { id: old?.id || uid(), cafe: cafe.id, date: $('before').checked ? null : $('when').value, drink: chosen, ...(rated ? { rating: rated } : {}), text: $('say').value.trim(), ...(old?.tags?.length ? { tags: old.tags } : {}), bag: $('bag').value.trim(), photo: $('drop').checked ? '' : old?.photo || '' };
+  saving = true; $('save').disabled = $('cancel').disabled = true; $('save').textContent = 'Saving…';
+  try {
+    await readDiary(viaApi);                     // so a photo is never uploaded readable after a password was set elsewhere
+    const file = $('photo').files[0];
+    if (file) {
+      const blob = await shrink(file), path = `photos/${entry.id}-${uid()}.${vault ? 'enc' : 'jpg'}`, raw = new Uint8Array(await blob.arrayBuffer());
+      await put(path, vault ? await seal(key, raw) : raw, undefined, 'Add photo');
+      fresh[path] = URL.createObjectURL(blob); entry.photo = path;
+    }
+    await commit(d => {
+      if (!d.cafes.some(c => c.id === cafe.id)) d.cafes.push(cafe);
+      const i = d.entries.findIndex(x => x.id === entry.id); i < 0 ? d.entries.push(entry) : d.entries[i] = entry;
+    });
+    if (old?.photo && old.photo !== entry.photo) dropPhoto(old.photo);
+    $('form').close(); go(cafe.id);
+  } catch (e) { err.textContent = e.status || !(e instanceof TypeError) ? e.message : 'No connection. Your text is still here, try again.' }
+  saving = false; $('save').disabled = $('cancel').disabled = false; $('save').textContent = 'Save';
+};
+
+// ---- Signing in ----
+const mode = () => { $('add').hidden = !token || (!!vault && !key); $('owner').textContent = token ? 'Sign out' : 'Sign in' };
+$('add').onclick = () => openForm();
+$('owner').onclick = () => { if (token) { token = ''; store.set(''); mode(); draw() } else { $('lerr').textContent = repo ? '' : 'Signing in works once this page is on GitHub Pages.'; $('login').showModal() } };
+$('lx').onclick = () => $('login').close();
+$('lf').onsubmit = async ev => {
+  ev.preventDefault(); const t = $('token').value.trim(); if (!t || !repo) return;
+  $('lgo').disabled = true; token = t;
+  try { await gh(''); store.set(t); $('token').value = ''; $('login').close(); await start() }
+  catch (e) { token = ''; $('lerr').textContent = e.status === 401 ? 'GitHub doesn\'t recognise this token.' : e.status === 404 ? 'This token can\'t see the repository ' + repo + '.' : e.status ? e.message : 'No connection. Try again.' }
+  $('lgo').disabled = false;
+};
+
+// ---- Password protection ----
+function lockScreen() {                         // shown instead of the diary until the right password is typed
+  data = { cafes: [], entries: [] }; openCafe = null; drawPins(); mode();
+  const pw = el('input', { id: 'pw', type: 'password', autocomplete: 'current-password' }), btn = el('button', { className: 'main', textContent: 'Open' });
+  const f = el('form', {}, el('h2', { textContent: 'This diary is locked' }), el('p', { className: 'dim', textContent: 'Enter the password you were given. This browser will remember it.' }),
+    el('label', { htmlFor: 'pw', textContent: 'Password' }), pw, el('div', { className: 'row' }, btn), el('p', { className: 'err', role: 'alert', textContent: lockNote }));
+  lockNote = '';
+  f.onsubmit = async ev => {
+    ev.preventDefault(); if (!pw.value.trim()) return;
+    btn.disabled = true; btn.textContent = 'Opening…';
+    try { key = await deriveKey(pw.value, vault.salt, vault.iter); lockNote = 'That password doesn\'t open this diary.' } catch { key = null; lockNote = 'This browser can\'t open a protected diary.' }
+    await start();
+  };
+  $('panel').replaceChildren(f);
+}
+function privacy() {                            // owner only: set or change the password
+  return el('details', {}, el('summary', { textContent: vault ? 'Password protection is on' : 'Password protection is off' }),
+    el('p', { className: 'dim', textContent: vault ? 'Only people with the password can read your entries and photos. If you change it, everyone needs the new one.' : 'Anyone with the link can read the diary. A password scrambles your entries and photos, so only the people you give it to can read them.' }),
+    el('button', { textContent: vault ? 'Change the password' : 'Set a password', onclick() { $('gf').reset(); $('gerr').textContent = $('gprog').textContent = ''; $('gtitle').textContent = this.textContent; $('guard').showModal() } }));
+}
+async function protect(password, say) {         // one commit swaps every readable file for a scrambled one, so it can't stop halfway
+  say('Reading the diary…');
+  const branch = (await gh('')).default_branch, head = (await gh('/git/ref/heads/' + branch)).object.sha, base = (await gh('/git/commits/' + head)).tree.sha;
+  const files = new Map((await gh('/git/trees/' + base + '?recursive=1')).tree.filter(t => t.type === 'blob').map(t => [t.path, t.sha]));
+  const blob = async path => bytesOf((await gh('/git/blobs/' + files.get(path))).content);
+  const save = async bytes => (await gh('/git/blobs', { method: 'POST', body: JSON.stringify({ content: b64(bytes), encoding: 'base64' }) })).sha;
+  let d = { cafes: [], entries: [] };
+  if (files.has('vault.json')) { if (!key) throw new Error('Open the diary with the current password first.'); d = JSON.parse(utf8(await unseal(key, bytesOf(JSON.parse(utf8(await blob('vault.json'))).data)))) }
+  else if (files.has('entries.json')) d = JSON.parse(utf8(await blob('entries.json')));
+  check(d);
+  const next = { salt: b64(crypto.getRandomValues(new Uint8Array(16))), iter: 600000 }, k = await deriveKey(password, next.salt, next.iter), tree = [], withPhoto = d.entries.filter(e => e.photo);
+  for (const [i, e] of withPhoto.entries()) {
+    say(`Scrambling photo ${i + 1} of ${withPhoto.length}…`);
+    if (!files.has(e.photo)) { e.photo = ''; continue }
+    let bytes = await blob(e.photo); if (e.photo.endsWith('.enc')) bytes = await unseal(key, bytes);
+    e.photo = `photos/${e.id}-${uid()}.enc`; tree.push({ path: e.photo, mode: '100644', type: 'blob', sha: await save(await seal(k, bytes)) });
+  }
+  say('Locking the diary…');
+  tree.push({ path: 'vault.json', mode: '100644', type: 'blob', sha: await save(await sealedDiary(d, next, k)) });
+  for (const path of files.keys()) if (path === 'entries.json' || path.startsWith('photos/')) tree.push({ path, mode: '100644', type: 'blob', sha: null });
+  const t = await gh('/git/trees', { method: 'POST', body: JSON.stringify({ base_tree: base, tree }) });
+  const c = await gh('/git/commits', { method: 'POST', body: JSON.stringify({ message: 'Protect the diary', tree: t.sha, parents: [head] }) });
+  await gh('/git/refs/heads/' + branch, { method: 'PATCH', body: JSON.stringify({ sha: c.sha }) });
+  vault = next; key = k; keyStore.set(b64(new Uint8Array(await crypto.subtle.exportKey('raw', k)))); data = d; pics.clear();
+}
+$('gx').onclick = () => { if (!guarding) $('guard').close() };
+$('guard').oncancel = ev => { if (guarding) ev.preventDefault() };
+$('gf').onsubmit = async ev => {
+  ev.preventDefault(); if (guarding) return;
+  const a = $('np').value.trim(), err = $('gerr'); err.textContent = '';
+  if (a.length < 10) { err.textContent = 'Use at least 10 characters. Three or four random words work well.'; return }
+  if (a !== $('np2').value.trim()) { err.textContent = 'The two passwords don\'t match.'; return }
+  if (!$('kept').checked) { err.textContent = 'Save the password somewhere safe first, then tick the box.'; return }
+  guarding = true; $('ggo').disabled = $('gx').disabled = true;
+  try {
+    await protect(a, t => { $('gprog').textContent = t }); $('guard').close(); route();
+    $('panel').prepend(el('p', { className: 'dim', textContent: 'Done. The diary now opens only with the password. Photos reappear in a minute or two.' }));
+  } catch (e) { $('gprog').textContent = ''; err.textContent = (e.status || !(e instanceof TypeError) ? e.message || 'Something went wrong.' : 'No connection.') + ' Nothing was changed.' }
+  guarding = false; $('ggo').disabled = $('gx').disabled = false;
+};
+
+// ---- Start ----
+async function start() {                        // loads the diary, or shows the lock when it needs a password
+  mode(); let note = '';
+  try {
+    if (token && repo) try { data = (await readDiary(viaApi)).d } catch (e) { if (e === LOCKED) throw e; note = e.message }
+    if (!token || !repo || note) data = (await readDiary(viaSite)).d;
+  } catch (e) {
+    if (e === LOCKED) return lockScreen();
+    $('panel').replaceChildren(el('p', { className: 'err', textContent: repo ? 'The diary didn\'t load. Refresh to try again.' : 'Put this page on GitHub Pages to start the diary.' })); return;
+  }
+  lockNote = ''; mode(); route(); fit();
+  if (note) $('panel').prepend(el('p', { className: 'err', textContent: note }));
+}
+addEventListener('hashchange', route);
+start();
+}
+</script>
+</body>
+</html>
