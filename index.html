@@ -50,8 +50,9 @@ article .where{display:block;min-height:0;border-radius:0;padding:0;background:n
 article .say{font:400 calc(20px*var(--says))/1.35 var(--say);margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .rate{display:inline-block;margin-left:8px;padding:1px 10px;border-radius:12px;font-weight:500;white-space:nowrap;border:1px solid transparent;background:var(--soft);color:var(--ink)}.rate.nope{background:none;border-color:var(--line);color:var(--dim)}.rate.great{background:none;border-color:var(--link);color:var(--link)}.rate.beautiful{background:var(--brown);color:#fff}
 .acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.top{display:flex;align-items:center;gap:8px}.top p{flex:1;margin:0}
-.react{display:inline-flex;align-items:center;gap:4px;min-height:40px;min-width:40px;justify-content:flex-end;margin:-10px 0;padding:0 2px;border-radius:8px;background:none;color:var(--dim);font-size:14px}.react svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}.react[aria-pressed=true]{color:var(--link)}.react[aria-pressed=true] svg{fill:currentColor}
-.notes{margin:4px 0}.notes summary{min-height:40px}.note{background:var(--soft);border-radius:12px;padding:8px 12px;margin:8px 0}.note p{margin:0}.ntext{white-space:pre-wrap;overflow-wrap:anywhere}
+.react{display:inline-flex;align-items:center;gap:5px;min-height:40px;min-width:40px;padding:0 2px;border-radius:8px;background:none;color:var(--dim);font-size:16px}.react svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
+.top .react{justify-content:flex-end;margin:-10px 0}.foot{display:flex;align-items:center;justify-content:space-between;gap:12px}.foot .react{justify-content:flex-end}.foot .toggle{padding:0}.react[aria-pressed=true]{color:var(--link)}.react[aria-pressed=true] svg{fill:currentColor}
+.notes,.latest{margin:4px 0}.latest summary{min-height:40px}.note{background:var(--soft);border-radius:12px;padding:8px 12px;margin:8px 0}.note p{margin:0}.ntext{white-space:pre-wrap;overflow-wrap:anywhere}
 .notes form{display:grid;gap:8px;margin:10px 0 6px}.notes textarea{min-height:64px}.notes .row{margin-top:0}
 .hit{display:block;width:100%;min-height:0;text-align:left;border-radius:0;background:none;border-bottom:1px solid var(--line);padding:9px 4px}.hit b{display:block;font-weight:500}
 article img[data-p]:not([src]){min-height:180px;background:var(--soft)}
@@ -300,11 +301,12 @@ function reactBtn(target, kind, face) {         // a like or love on a coffee or
   };
   show(); return b;
 }
-function thread(e) {                            // the comments under one coffee, folded away until someone opens them
-  const all = notes.get(e.id) || [], mine = local('coffee-mine') || {}, box = el('details', { className: 'notes', open: openThreads.has(e.id) });
+function thread(e) {                            // under one coffee: its heart, and the comments, folded away until someone opens them
+  const all = notes.get(e.id) || [], mine = local('coffee-mine') || {}, box = el('div', { className: 'notes' }), body = el('div', { hidden: !openThreads.has(e.id) });
   const redo = () => box.replaceWith(thread(e));
-  box.ontoggle = () => { box.open ? openThreads.add(e.id) : openThreads.delete(e.id) };
-  box.append(el('summary', { textContent: all.length ? all.length + (all.length === 1 ? ' comment' : ' comments') : 'Comment' }));
+  const toggle = el('button', { className: 'plain toggle', type: 'button', ariaExpanded: String(!body.hidden), textContent: all.length ? all.length + (all.length === 1 ? ' comment' : ' comments') : 'Comment',
+    onclick() { body.hidden = !body.hidden; this.ariaExpanded = String(!body.hidden); body.hidden ? openThreads.delete(e.id) : openThreads.add(e.id) } });
+  box.append(el('div', { className: 'foot' }, toggle, ...(canReact ? Object.entries(REACTS).map(([kind, face]) => reactBtn(e.id, kind, face)) : [])), body);
   for (const n of all) {
     const row = el('div', { className: 'note' }, el('div', { className: 'top' }, el('p', {}, el('b', { textContent: n.name || 'Someone' }), el('span', { className: 'dim', textContent: ' · ' + when(n.at) })), ...(canReact ? Object.entries(REACTS).map(([kind, face]) => reactBtn(n.id, kind, face)) : [])), el('p', { className: 'ntext', textContent: n.text }));
     const acts = el('div', { className: 'acts' });
@@ -319,7 +321,7 @@ function thread(e) {                            // the comments under one coffee
       acts.append(del);
     }
     if (acts.children.length) row.append(acts);
-    box.append(row);
+    body.append(row);
   }
   const who = el('input', { id: 'who-' + e.id, placeholder: 'Your name', maxLength: 40, value: local('coffee-name') || '', ariaLabel: 'Your name', autocomplete: 'nickname' });
   const say = el('textarea', { id: 'note-' + e.id, placeholder: 'Say something or ask a question', maxLength: 600, ariaLabel: 'Your comment' }), post = el('button', { className: 'main', textContent: 'Post' }), err = el('p', { className: 'err', role: 'alert' });
@@ -334,12 +336,12 @@ function thread(e) {                            // the comments under one coffee
       local('coffee-name', name); local('coffee-mine', { ...mine, [r.id]: r.del }); for (const i of document.querySelectorAll('.notes input')) i.value ||= name; notes.set(e.id, [...(notes.get(e.id) || []), { id: r.id, entry: e.id, at: r.at, name, text }]); redo();
     } catch (x) { err.textContent = x.message; post.disabled = false; post.textContent = 'Post' }
   };
-  box.append(f); return box;
+  body.append(f); return box;
 }
 function latestNotes() {                        // the newest comments, so a question under an old coffee isn't missed
   const mine = local('coffee-mine') || {}, seen = local('coffee-seen') || 0, all = [...notes.values()].flat().filter(n => data.entries.some(e => e.id === n.entry)).sort((a, b) => b.at - a.at);
   if (!all.length) return notesNote ? [el('p', { className: 'dim', textContent: notesNote })] : [];
-  const unread = all.filter(n => n.at > seen && !mine[n.id]).length, box = el('details', { className: 'notes' }, el('summary', { textContent: 'Latest comments' + (unread ? ` (${unread} new)` : '') }));
+  const unread = all.filter(n => n.at > seen && !mine[n.id]).length, box = el('details', { className: 'latest' }, el('summary', { textContent: 'Latest comments' + (unread ? ` (${unread} new)` : '') }));
   box.ontoggle = () => { if (box.open) local('coffee-seen', Date.now()) };
   for (const n of all.slice(0, 5)) {
     const e = data.entries.find(e => e.id === n.entry), c = cafeOf(e.cafe);
@@ -350,8 +352,8 @@ function latestNotes() {                        // the newest comments, so a que
 function card(e, withCafe, more) {
   const c = cafeOf(e.cafe), a = el('article');
   if (withCafe) a.append(el('button', { className: 'where', textContent: c.name, onclick: () => go(c.id) }));
-  const meta = [nice(e.date), e.drink].filter(Boolean).join(' · '), hearts = commentsOn() && canReact ? Object.entries(REACTS).map(([kind, face]) => reactBtn(e.id, kind, face)) : [];
-  if (meta || rateOf(e) || hearts.length) a.append(el('div', { className: 'top' }, el('p', { className: 'dim', textContent: meta }, rateOf(e) ? el('span', { className: 'rate ' + e.rating, textContent: rateOf(e) }) : null), ...hearts));
+  const meta = [nice(e.date), e.drink].filter(Boolean).join(' · ');
+  if (meta || rateOf(e)) a.append(el('p', { className: 'dim', textContent: meta }, rateOf(e) ? el('span', { className: 'rate ' + e.rating, textContent: rateOf(e) }) : null));
   if (e.text) a.append(el('p', { className: 'say', textContent: e.text }));
   if (e.photo) a.append(photoEl(e.photo, c.name));
   if (e.bag) a.append(el('p', { className: 'dim', textContent: 'The bag said: ' + e.bag }));
