@@ -48,6 +48,7 @@ article{border-top:1px solid var(--line);padding:16px 0}
 article:first-child{border:0}
 article .where{display:block;min-height:0;border-radius:0;padding:0;background:none;font:var(--hw) calc(19px*var(--hs))/1.25 var(--head);text-align:left}
 article .say{font:400 calc(20px*var(--says))/1.35 var(--say);margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.drink{color:var(--ink);font-weight:500}
 .rate{display:inline-block;margin-left:8px;padding:1px 10px;border-radius:12px;font-weight:500;white-space:nowrap;border:1px solid transparent;background:var(--soft);color:var(--ink)}.rate.nope{background:none;border-color:var(--line);color:var(--dim)}.rate.great{background:none;border-color:var(--link);color:var(--link)}.rate.beautiful{background:var(--brown);color:#fff}
 .acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.top{display:flex;align-items:center;gap:8px}.top p{flex:1;margin:0}
 .react{display:inline-flex;align-items:center;gap:5px;min-height:40px;min-width:40px;padding:0 2px;border-radius:8px;background:none;color:var(--dim);font-size:16px}.react svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
@@ -352,8 +353,8 @@ function latestNotes() {                        // the newest comments, so a que
 function card(e, withCafe, more) {
   const c = cafeOf(e.cafe), a = el('article');
   if (withCafe) a.append(el('button', { className: 'where', textContent: c.name, onclick: () => go(c.id) }));
-  const meta = [nice(e.date), e.drink].filter(Boolean).join(' · ');
-  if (meta || rateOf(e)) a.append(el('p', { className: 'dim', textContent: meta }, rateOf(e) ? el('span', { className: 'rate ' + e.rating, textContent: rateOf(e) }) : null));
+  const day = nice(e.date);                       // the date stays quiet; the drink reads as what the entry is about
+  if (day || e.drink || rateOf(e)) a.append(el('p', { className: 'dim' }, day || null, day && e.drink ? ' · ' : null, e.drink ? el('span', { className: 'drink', textContent: e.drink }) : null, rateOf(e) ? el('span', { className: 'rate ' + e.rating, textContent: rateOf(e) }) : null));
   if (e.text) a.append(el('p', { className: 'say', textContent: e.text }));
   if (e.photo) a.append(photoEl(e.photo, c.name));
   if (e.bag) a.append(el('p', { className: 'dim', textContent: 'The bag said: ' + e.bag }));
