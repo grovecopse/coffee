@@ -49,7 +49,8 @@ article:first-child{border:0}
 article .where{display:block;min-height:0;border-radius:0;padding:0;background:none;font:var(--hw) calc(19px*var(--hs))/1.25 var(--head);text-align:left}
 article .say{font:400 calc(20px*var(--says))/1.35 var(--say);margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .rate{display:inline-block;margin-left:8px;padding:1px 10px;border-radius:12px;font-weight:500;white-space:nowrap;border:1px solid transparent;background:var(--soft);color:var(--ink)}.rate.nope{background:none;border-color:var(--line);color:var(--dim)}.rate.great{background:none;border-color:var(--link);color:var(--link)}.rate.beautiful{background:var(--brown);color:#fff}
-.acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 2px}.react{min-height:38px;padding:0 13px;font-size:15px;background:var(--bg);border:1px solid var(--line)}.react[aria-pressed=true]{border-color:var(--link);color:var(--link);font-weight:700}
+.acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.top{display:flex;align-items:center;gap:8px}.top p{flex:1;margin:0}
+.react{display:inline-flex;align-items:center;gap:4px;min-height:40px;min-width:40px;justify-content:flex-end;margin:-10px 0;padding:0 2px;border-radius:8px;background:none;color:var(--dim);font-size:14px}.react svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}.react[aria-pressed=true]{color:var(--link)}.react[aria-pressed=true] svg{fill:currentColor}
 .notes{margin:4px 0}.notes summary{min-height:40px}.note{background:var(--soft);border-radius:12px;padding:8px 12px;margin:8px 0}.note p{margin:0}.ntext{white-space:pre-wrap;overflow-wrap:anywhere}
 .notes form{display:grid;gap:8px;margin:10px 0 6px}.notes textarea{min-height:64px}.notes .row{margin-top:0}
 .hit{display:block;width:100%;min-height:0;text-align:left;border-radius:0;background:none;border-bottom:1px solid var(--line);padding:9px 4px}.hit b{display:block;font-weight:500}
@@ -131,7 +132,7 @@ const TITLE = 'Coffee diary';
 const DRINKS = ['Espresso','Espresso macchiato','Cortado','Piccolo','Flat white','Cappuccino','Latte','Americano','Batch brew','Pour-over','Cold brew','Iced latte','Espresso tonic'];
 const TIDY = true;                            // true: the list shows each café once, with a link to its other coffees
 const RATINGS = { nope: 'Nope.', solid: 'Solid 🧊', great: 'Great 👍', beautiful: '✨Beautiful✨' };   // optional; a coffee without one is simply neutral
-const REACTS = { like: '👍', love: '❤️' };       // what friends can tap on a coffee or a comment (needs comments switched on)
+const REACTS = { love: '❤️' };                     // what friends can tap on a coffee or a comment (needs comments switched on)
 const START = [48.137, 11.575, 12];            // Munich: lat, lng, zoom
 // Worked out from the address (name.github.io/repo). Fill in only for a custom domain: 'name/repo'
 const REPO = '';
@@ -287,9 +288,10 @@ async function loadNotes() {
   } catch (e) { notesNote = e.message }
   draw();
 }
+const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.2-4.4-7.2-10A4.1 4.1 0 0 1 12 7.8a4.1 4.1 0 0 1 7.2 2.7c0 5.6-7.2 10-7.2 10z"/></svg>';   // a line heart in the page's own colours; it fills in once you've tapped it
 function reactBtn(target, kind, face) {         // a like or love on a coffee or a comment; tapping again takes it back
   const k = target + '|' + kind, b = el('button', { className: 'react', type: 'button' });
-  const show = () => { const r = reacts.get(k) || { n: 0, mine: false }; b.textContent = face + (r.n ? ' ' + r.n : ''); b.ariaPressed = String(r.mine); b.ariaLabel = kind[0].toUpperCase() + kind.slice(1) + (r.n ? ', ' + r.n : '') };
+  const show = () => { const r = reacts.get(k) || { n: 0, mine: false }; b.replaceChildren(); if (kind === 'love') b.innerHTML = HEART; else b.append(face); if (r.n) b.append(String(r.n)); b.ariaPressed = String(r.mine); b.ariaLabel = kind[0].toUpperCase() + kind.slice(1) + (r.n ? ', ' + r.n : '') };
   b.onclick = async () => {
     const was = reacts.get(k) || { n: 0, mine: false }, on = !was.mine;
     reacts.set(k, { n: Math.max(0, was.n + (on ? 1 : -1)), mine: on }); show(); b.disabled = true;
@@ -304,8 +306,8 @@ function thread(e) {                            // the comments under one coffee
   box.ontoggle = () => { box.open ? openThreads.add(e.id) : openThreads.delete(e.id) };
   box.append(el('summary', { textContent: all.length ? all.length + (all.length === 1 ? ' comment' : ' comments') : 'Comment' }));
   for (const n of all) {
-    const row = el('div', { className: 'note' }, el('p', {}, el('b', { textContent: n.name || 'Someone' }), el('span', { className: 'dim', textContent: ' · ' + when(n.at) })), el('p', { className: 'ntext', textContent: n.text }));
-    const acts = el('div', { className: 'acts' }, ...(canReact ? Object.entries(REACTS).map(([kind, face]) => reactBtn(n.id, kind, face)) : []));
+    const row = el('div', { className: 'note' }, el('div', { className: 'top' }, el('p', {}, el('b', { textContent: n.name || 'Someone' }), el('span', { className: 'dim', textContent: ' · ' + when(n.at) })), ...(canReact ? Object.entries(REACTS).map(([kind, face]) => reactBtn(n.id, kind, face)) : [])), el('p', { className: 'ntext', textContent: n.text }));
+    const acts = el('div', { className: 'acts' });
     if (token || mine[n.id]) {
       const del = el('button', { className: 'plain', textContent: 'Delete' });
       del.onclick = async () => {
@@ -348,13 +350,12 @@ function latestNotes() {                        // the newest comments, so a que
 function card(e, withCafe, more) {
   const c = cafeOf(e.cafe), a = el('article');
   if (withCafe) a.append(el('button', { className: 'where', textContent: c.name, onclick: () => go(c.id) }));
-  const meta = [nice(e.date), e.drink].filter(Boolean).join(' · ');
-  if (meta || rateOf(e)) a.append(el('p', { className: 'dim', textContent: meta }, rateOf(e) ? el('span', { className: 'rate ' + e.rating, textContent: rateOf(e) }) : null));
+  const meta = [nice(e.date), e.drink].filter(Boolean).join(' · '), hearts = commentsOn() && canReact ? Object.entries(REACTS).map(([kind, face]) => reactBtn(e.id, kind, face)) : [];
+  if (meta || rateOf(e) || hearts.length) a.append(el('div', { className: 'top' }, el('p', { className: 'dim', textContent: meta }, rateOf(e) ? el('span', { className: 'rate ' + e.rating, textContent: rateOf(e) }) : null), ...hearts));
   if (e.text) a.append(el('p', { className: 'say', textContent: e.text }));
   if (e.photo) a.append(photoEl(e.photo, c.name));
   if (e.bag) a.append(el('p', { className: 'dim', textContent: 'The bag said: ' + e.bag }));
   if (commentsOn()) {
-    if (canReact) a.append(el('div', { className: 'acts' }, ...Object.entries(REACTS).map(([kind, face]) => reactBtn(e.id, kind, face))));
     a.append(thread(e));
   }
   if (more) a.append(el('button', { className: 'plain', textContent: more + (more === 1 ? ' more coffee here' : ' more coffees here'), onclick: () => go(c.id) }));
@@ -587,7 +588,7 @@ function commentsBox() {                        // owner only: connect or discon
   const c = data.comments, on = commentsOn(), err = el('p', { className: 'err', role: 'alert' }), box = el('details', {}, el('summary', { textContent: on ? 'Comments are on' : 'Comments are off' }));
   if (!vault) box.append(el('p', { className: 'dim', textContent: 'Comments need password protection first, so that only your friends can read and write them.' }));
   else if (on) box.append(el('p', { className: 'dim', textContent: 'Friends who open the diary can write under each coffee, and you can delete any comment. They are kept at ' + c.url.replace('https://', '') + '.' }),
-    ...(canReact === false ? [el('p', { className: 'dim', textContent: 'Likes and loves need the newer worker code. Paste the latest comments-worker.txt into Cloudflare and deploy it.' })] : []),
+    ...(canReact === false ? [el('p', { className: 'dim', textContent: 'Hearts need the newer worker code. Paste the latest comments-worker.txt into Cloudflare and deploy it.' })] : []),
     el('button', { textContent: 'Turn comments off', async onclick() { this.disabled = true; try { await commit(d => { if (d.comments) d.comments.off = true }); notes = new Map(); draw() } catch (e) { err.textContent = e.message; this.disabled = false } } }), err);
   else {
     const url = el('input', { id: 'curl', type: 'url', placeholder: 'https://coffee-comments.yourname.workers.dev', value: c?.url || '', ariaLabel: 'Address of your comments service', autocomplete: 'off' });
